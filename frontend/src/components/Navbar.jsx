@@ -62,10 +62,10 @@ export default function Navbar() {
             <span className={styles.statusDot} />
             <span className={styles.statusText}>
               {modelStatus === 'ready'
-                ? 'ONNX Ready'
+                ? 'ONNX Live (Serverless)'
                 : modelStatus === 'offline'
                   ? 'Model Offline'
-                  : 'Checking...'}
+                  : 'Checking ONNX...'}
             </span>
           </div>
         </div>
