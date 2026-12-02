@@ -1,421 +1,397 @@
-// src/components/HomePage.jsx
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  Cpu,
+  Image as ImageIcon,
+  SlidersHorizontal,
+  CheckCircle2,
+  Package,
+  FileText,
+  Recycle,
+  Wine,
+  Wrench,
+  Trash2,
+  ChevronRight,
+} from 'lucide-react';
 import Navbar from './Navbar';
+import { WASTE_CATEGORIES } from '../lib/wasteData';
 import styles from '../styles/HomePage.module.css';
 
-export default function HomePage() {
-  const [scrollY, setScrollY] = useState(0);
+const SAMPLE_INSPECTOR_ITEMS = [
+  {
+    id: 'plastic',
+    tabLabel: 'Botol Plastik PET',
+    predictedClass: 'plastic',
+    labelId: 'Plastik',
+    resolution: '1024×1024 → 224×224',
+    latency: '142 ms',
+    probabilities: [
+      { code: 'plastic', value: 0.942 },
+      { code: 'glass', value: 0.031 },
+      { code: 'metal', value: 0.014 },
+      { code: 'paper', value: 0.007 },
+      { code: 'cardboard', value: 0.004 },
+      { code: 'trash', value: 0.002 },
+    ],
+  },
+  {
+    id: 'cardboard',
+    tabLabel: 'Kardus Kemasan',
+    predictedClass: 'cardboard',
+    labelId: 'Kardus',
+    resolution: '800×600 → 224×224',
+    latency: '128 ms',
+    probabilities: [
+      { code: 'cardboard', value: 0.918 },
+      { code: 'paper', value: 0.059 },
+      { code: 'trash', value: 0.011 },
+      { code: 'plastic', value: 0.006 },
+      { code: 'metal', value: 0.004 },
+      { code: 'glass', value: 0.002 },
+    ],
+  },
+  {
+    id: 'metal',
+    tabLabel: 'Kaleng Aluminium',
+    predictedClass: 'metal',
+    labelId: 'Logam',
+    resolution: '1200×900 → 224×224',
+    latency: '136 ms',
+    probabilities: [
+      { code: 'metal', value: 0.964 },
+      { code: 'plastic', value: 0.018 },
+      { code: 'glass', value: 0.009 },
+      { code: 'trash', value: 0.005 },
+      { code: 'cardboard', value: 0.003 },
+      { code: 'paper', value: 0.001 },
+    ],
+  },
+  {
+    id: 'glass',
+    tabLabel: 'Botol Kaca',
+    predictedClass: 'glass',
+    labelId: 'Kaca',
+    resolution: '960×1280 → 224×224',
+    latency: '149 ms',
+    probabilities: [
+      { code: 'glass', value: 0.931 },
+      { code: 'plastic', value: 0.044 },
+      { code: 'metal', value: 0.012 },
+      { code: 'trash', value: 0.007 },
+      { code: 'paper', value: 0.004 },
+      { code: 'cardboard', value: 0.002 },
+    ],
+  },
+];
 
-  useEffect(() => {
-    const handleScroll = () => setScrollY(window.scrollY);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+const PIPELINE_STAGES = [
+  {
+    step: '01',
+    title: 'Akuisisi Citra',
+    spec: 'JPG / PNG ≤ 4MB',
+    desc: 'Unggah tunggal atau batch hingga 10 citra melalui FormData multipart.',
+    icon: ImageIcon,
+  },
+  {
+    step: '02',
+    title: 'Preprocessing Sharp',
+    spec: '224×224 RGB Tensor',
+    desc: 'Resize bilinear, konversi sRGB, serta normalisasi kanal standar ImageNet.',
+    icon: SlidersHorizontal,
+  },
+  {
+    step: '03',
+    title: 'Inferensi Serverless',
+    spec: 'ResNet18 ONNX',
+    desc: 'Eksekusi graf model ONNX langsung di Next.js API Route tanpa server eksternal.',
+    icon: Cpu,
+  },
+  {
+    step: '04',
+    title: 'Output Softmax',
+    spec: 'Protokol Daur Ulang',
+    desc: 'Distribusi probabilitas 6 kelas beserta panduan penanganan material.',
+    icon: CheckCircle2,
+  },
+];
+
+const CATEGORY_ICONS = {
+  plastic: Recycle,
+  paper: FileText,
+  cardboard: Package,
+  glass: Wine,
+  metal: Wrench,
+  trash: Trash2,
+};
+
+export default function HomePage() {
+  const [activeSampleId, setActiveSampleId] = useState(SAMPLE_INSPECTOR_ITEMS[0].id);
+
+  const activeSample =
+    SAMPLE_INSPECTOR_ITEMS.find((item) => item.id === activeSampleId) ||
+    SAMPLE_INSPECTOR_ITEMS[0];
+
+  const SampleIcon = CATEGORY_ICONS[activeSample.predictedClass] || Recycle;
 
   return (
-    <>
-      <Navbar variant="home" />
+    <div className={styles.pageShell}>
+      <Navbar />
 
-      {/* Hero Section */}
-      <section className={styles.heroSection} id="home">
-        <div className={`${styles.bgCircle} ${styles.bgCircle1}`}></div>
-        <div className={`${styles.bgCircle} ${styles.bgCircle2}`}></div>
-        <div className={`${styles.bgCircle} ${styles.bgCircle3}`}></div>
-        
-        <div className={styles.heroContainer}>
-          <div className={styles.heroContent}>
-            <div className={styles.badge}>
-              <span className={styles.badgeIcon}>✨</span>
-              <span>Powered by AI Technology</span>
-            </div>
-            <h1>
-              <span className={styles.highlight}>Klasifikasi Sampah</span><br />
-              Lebih Mudah & Cepat
-            </h1>
-            <p className={styles.heroSubtitle}>
-              Ubah Dunia, Mulai Dari Sampah Anda. Teknologi AI untuk masa depan yang lebih bersih.
-            </p>
-            
-            <div className={styles.ctaGroup}>
-              <Link to="/classify" className={styles.ctaButton}>
-                <span className={styles.ctaIcon}>🚀</span>
-                COBA SEKARANG
-              </Link>
-              <a href="#cara" className={styles.ctaButtonSecondary}>
-                <span className={styles.ctaIcon}>📖</span>
-                Pelajari Lebih Lanjut
-              </a>
-            </div>
+      <main>
+        {/* Hero Section */}
+        <section className={styles.heroSection} id="home">
+          <div className={styles.container}>
+            <div className={styles.heroGrid}>
+              <div className={styles.heroContent}>
+                <div className={styles.techTag}>
+                  Computer Vision • ResNet18 ONNX
+                </div>
+                <h1 className={styles.heroTitle}>
+                  Klasifikasi Material Sampah Otomatis Berbasis Citra
+                </h1>
+                <p className={styles.heroDescription}>
+                  Identifikasi 6 kategori material sampah secara presisi
+                  menggunakan model visi komputer yang berjalan langsung pada
+                  Next.js API Routes untuk mendukung efisiensi pemilahan dan
+                  daur ulang.
+                </p>
 
-            <div className={styles.heroFeatures}>
-              <div className={styles.heroFeatureItem}>
-                <span className={styles.featureCheck}>✓</span>
-                <span>Gratis & Mudah Digunakan</span>
-              </div>
-              <div className={styles.heroFeatureItem}>
-                <span className={styles.featureCheck}>✓</span>
-                <span>Hasil Instan & Akurat</span>
-              </div>
-              <div className={styles.heroFeatureItem}>
-                <span className={styles.featureCheck}>✓</span>
-                <span>Tips Pengelolaan</span>
-              </div>
-            </div>
-          </div>
+                <div className={styles.heroActions}>
+                  <Link href="/classify" className={styles.primaryButton}>
+                    <span>Buka Scanner</span>
+                    <ArrowRight size={16} strokeWidth={1.75} />
+                  </Link>
+                  <a href="#arsitektur" className={styles.secondaryButton}>
+                    Pelajari Arsitektur
+                  </a>
+                </div>
 
-          <div className={styles.heroImage}>
-            <div className={styles.illustrationContainer}>
-              {/* Main Circle with AI Animation */}
-              <div className={styles.mainCircle}>
-                <div className={styles.aiScan}>
-                  <div className={styles.scanLine}></div>
-                  <div className={styles.scanDot}></div>
-                  <div className={styles.centerIcon}>
-                    <span className={styles.aiIcon}>🤖</span>
-                    <span className={styles.aiText}>AI Scan</span>
+                <div className={styles.heroMeta}>
+                  <div className={styles.metaItem}>
+                    <span className={styles.metaLabel}>Arsitektur</span>
+                    <span className={styles.metaValue}>ResNet18 (ONNX)</span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <span className={styles.metaLabel}>Input Tensor</span>
+                    <span className={styles.metaValue}>1 × 3 × 224 × 224</span>
+                  </div>
+                  <div className={styles.metaItem}>
+                    <span className={styles.metaLabel}>Kelas Target</span>
+                    <span className={styles.metaValue}>6 Kategori</span>
                   </div>
                 </div>
               </div>
 
-              {/* Waste Items with Images */}
-              <div className={`${styles.wasteItem} ${styles.wasteItem1}`}>
-                <div className={styles.wasteIconWrapper}>
-                  <img 
-                    src="/images/sampah_plastik.png" 
-                    alt="Plastik"
-                    className={styles.wasteImage}
-                    onError={(e) => e.target.style.display = 'none'}
-                  />
+              {/* Interactive Sample Inspector */}
+              <div className={styles.inspectorCard}>
+                <div className={styles.inspectorHeader}>
+                  <span className={styles.inspectorTitle}>
+                    Interactive Sample Inspector
+                  </span>
+                  <span className={styles.inspectorBadge}>Simulasi Telemetry</span>
                 </div>
-                <div className={styles.wasteLabel}>Plastik</div>
-                <div className={styles.wastePercentage}>95%</div>
-              </div>
 
-              <div className={`${styles.wasteItem} ${styles.wasteItem2}`}>
-                <div className={styles.wasteIconWrapper}>
-                  <img 
-                    src="/images/sampah_organik.png" 
-                    alt="Organik"
-                    className={styles.wasteImage}
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                      e.target.parentElement.innerHTML = '<span style="font-size: 3em">🍃</span>';
-                    }}
-                  />
-                </div>
-                <div className={styles.wasteLabel}>Organik</div>
-                <div className={styles.wastePercentage}>92%</div>
-              </div>
-
-              <div className={`${styles.wasteItem} ${styles.wasteItem3}`}>
-                <div className={styles.wasteIconWrapper}>
-                  <img 
-                    src="/images/sampah_kertas.png" 
-                    alt="Kertas"
-                    className={styles.wasteImage}
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                      e.target.parentElement.innerHTML = '<span style="font-size: 3em">📄</span>';
-                    }}
-                  />
-                </div>
-                <div className={styles.wasteLabel}>Kertas</div>
-                <div className={styles.wastePercentage}>98%</div>
-              </div>
-
-              <div className={`${styles.wasteItem} ${styles.wasteItem4}`}>
-                <div className={styles.wasteIconWrapper}>
-                  <img 
-                    src="/images/sampah_logam.png" 
-                    alt="Logam"
-                    className={styles.wasteImage}
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                      e.target.parentElement.innerHTML = '<span style="font-size: 3em">🥫</span>';
-                    }}
-                  />
-                </div>
-                <div className={styles.wasteLabel}>Logam</div>
-                <div className={styles.wastePercentage}>94%</div>
-              </div>
-
-              {/* Decorative Elements */}
-              <div className={styles.floatingParticle1}></div>
-              <div className={styles.floatingParticle2}></div>
-              <div className={styles.floatingParticle3}></div>
-            </div>
-          </div>
-        </div>
-
-        {/* Scroll Indicator */}
-        <div className={styles.scrollIndicator}>
-          <span>Scroll</span>
-          <div className={styles.scrollArrow}>↓</div>
-        </div>
-      </section>
-
-      {/* How It Works Section */}
-      <section className={styles.featuresSection} id="cara">
-        <div className={styles.featuresContainer}>
-          <div className={styles.sectionHeader}>
-            <span className={styles.sectionBadge}>🔍 Cara Kerja</span>
-            <h2 className={styles.sectionTitle}>Tiga Langkah Mudah</h2>
-            <p className={styles.sectionSubtitle}>
-              Klasifikasi sampah dalam hitungan detik dengan teknologi AI terdepan
-            </p>
-          </div>
-
-          <div className={styles.stepsContainer}>
-            {[
-              {
-                step: '01',
-                icon: '📸',
-                title: 'Upload Gambar',
-                desc: 'Ambil foto atau upload gambar sampah dari galeri perangkat Anda',
-                color: '#3b82f6'
-              },
-              {
-                step: '02',
-                icon: '🤖',
-                title: 'AI Menganalisis',
-                desc: 'Teknologi deep learning mengidentifikasi jenis sampah dengan akurasi tinggi',
-                color: '#8b5cf6'
-              },
-              {
-                step: '03',
-                icon: '✅',
-                title: 'Dapatkan Hasil',
-                desc: 'Terima hasil klasifikasi lengkap dengan tips pengelolaan yang tepat',
-                color: '#10b981'
-              }
-            ].map((item, i) => (
-              <div key={i} className={styles.stepCard}>
-                <div className={styles.stepNumber} style={{ color: item.color }}>
-                  {item.step}
-                </div>
-                <div className={styles.stepIconContainer} style={{ backgroundColor: `${item.color}15` }}>
-                  <span className={styles.stepIcon}>{item.icon}</span>
-                </div>
-                <h3 className={styles.stepTitle}>{item.title}</h3>
-                <p className={styles.stepDesc}>{item.desc}</p>
-                {i < 2 && <div className={styles.stepConnector}>→</div>}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Stats Section */}
-      <section className={styles.statsSection}>
-        <div className={styles.statsContainer}>
-          {[
-            { num: '10K+', label: 'Pengguna Aktif', icon: '👥' },
-            { num: '98%', label: 'Akurasi AI', icon: '🎯' },
-            { num: '50K+', label: 'Sampah Terklasifikasi', icon: '📊' },
-            { num: '24/7', label: 'Tersedia', icon: '⏰' }
-          ].map((item, i) => (
-            <div key={i} className={styles.statCard}>
-              <div className={styles.statIcon}>{item.icon}</div>
-              <div className={styles.statNumber}>{item.num}</div>
-              <div className={styles.statLabel}>{item.label}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Why Choose Section */}
-      <section className={styles.whySection} id="tentang">
-        <div className={styles.whyContainer}>
-          <div className={styles.sectionHeader}>
-            <span className={styles.sectionBadge}>💡 Keunggulan</span>
-            <h2 className={styles.sectionTitle}>Kenapa Pilih EcoScan?</h2>
-            <p className={styles.sectionSubtitle}>
-              Platform terbaik untuk klasifikasi sampah dengan teknologi AI
-            </p>
-          </div>
-
-          <div className={styles.whyGrid}>
-            {[
-              {
-                icon: '⚡',
-                title: 'Cepat & Akurat',
-                desc: 'Hasil klasifikasi dalam hitungan detik dengan akurasi hingga 98%',
-                color: '#f59e0b',
-                features: ['Proses <2 detik', 'Akurasi tinggi', 'Model terlatih']
-              },
-              {
-                icon: '🌍',
-                title: 'Ramah Lingkungan',
-                desc: 'Bantu kurangi pencemaran dengan pemilahan sampah yang tepat',
-                color: '#10b981',
-                features: ['Kurangi polusi', 'Daur ulang efektif', 'Edukasi lingkungan']
-              },
-              {
-                icon: '💚',
-                title: 'Gratis Digunakan',
-                desc: 'Akses penuh ke semua fitur tanpa biaya berlangganan',
-                color: '#7cb342',
-                features: ['Tanpa biaya', 'Tanpa batas', 'Update gratis']
-              },
-              {
-                icon: '📱',
-                title: 'Mudah Digunakan',
-                desc: 'Interface intuitif yang mudah dipahami siapa saja',
-                color: '#3b82f6',
-                features: ['UI sederhana', 'Responsif', 'User-friendly']
-              },
-              {
-                icon: '🎓',
-                title: 'Edukatif',
-                desc: 'Dilengkapi tips dan informasi pengelolaan sampah',
-                color: '#8b5cf6',
-                features: ['Tips praktis', 'Info lengkap', 'Panduan jelas']
-              },
-              {
-                icon: '🔒',
-                title: 'Aman & Privacy',
-                desc: 'Data Anda aman dan tidak dibagikan ke pihak ketiga',
-                color: '#ef4444',
-                features: ['Data terenkripsi', 'Privacy terjaga', 'Aman 100%']
-              }
-            ].map((item, i) => (
-              <div key={i} className={styles.whyCard}>
-                <div 
-                  className={styles.whyIconContainer}
-                  style={{ backgroundColor: `${item.color}15` }}
-                >
-                  <span className={styles.whyIcon}>{item.icon}</span>
-                </div>
-                <h3 className={styles.whyTitle}>{item.title}</h3>
-                <p className={styles.whyDesc}>{item.desc}</p>
-                <ul className={styles.whyFeatures}>
-                  {item.features.map((feature, j) => (
-                    <li key={j}>
-                      <span className={styles.checkIcon}>✓</span>
-                      {feature}
-                    </li>
+                <div className={styles.sampleTabs} role="tablist" aria-label="Pilih sampel material">
+                  {SAMPLE_INSPECTOR_ITEMS.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={sample.id === activeSampleId}
+                      className={`${styles.sampleTab} ${
+                        sample.id === activeSampleId ? styles.sampleTabActive : ''
+                      }`}
+                      onClick={() => setActiveSampleId(sample.id)}
+                    >
+                      {sample.tabLabel}
+                    </button>
                   ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+                </div>
 
-      {/* CTA Section */}
-      <section className={styles.ctaSection} id="kontak">
-        <div className={styles.ctaWrapper}>
-          <div className={styles.ctaBackground}>
-            <div className={styles.ctaCircle1}></div>
-            <div className={styles.ctaCircle2}></div>
-          </div>
-          <div className={styles.ctaContent}>
-            <span className={styles.ctaBadge}>🚀 Mulai Sekarang</span>
-            <h2>Siap Berkontribusi untuk Lingkungan?</h2>
-            <p>
-              Bergabunglah dengan ribuan pengguna lainnya dalam menjaga kebersihan lingkungan.
-              Mulai klasifikasi sampah Anda hari ini!
-            </p>
-            <div className={styles.ctaButtons}>
-              <Link to="/classify" className={styles.ctaButtonPrimary}>
-                <span className={styles.buttonIcon}>🎯</span>
-                MULAI KLASIFIKASI
-              </Link>
-              <a href="#cara" className={styles.ctaButtonOutline}>
-                <span className={styles.buttonIcon}>📖</span>
-                Pelajari Cara Kerja
-              </a>
-            </div>
-            <div className={styles.ctaStats}>
-              <div className={styles.ctaStat}>
-                <span className={styles.ctaStatNumber}>10K+</span>
-                <span className={styles.ctaStatLabel}>Pengguna</span>
-              </div>
-              <div className={styles.ctaStat}>
-                <span className={styles.ctaStatNumber}>50K+</span>
-                <span className={styles.ctaStatLabel}>Klasifikasi</span>
-              </div>
-              <div className={styles.ctaStat}>
-                <span className={styles.ctaStatNumber}>98%</span>
-                <span className={styles.ctaStatLabel}>Akurasi</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+                <div className={styles.viewfinderBox}>
+                  <span className={`${styles.corner} ${styles.cornerTL}`} />
+                  <span className={`${styles.corner} ${styles.cornerTR}`} />
+                  <span className={`${styles.corner} ${styles.cornerBL}`} />
+                  <span className={`${styles.corner} ${styles.cornerBR}`} />
 
-      {/* Footer */}
-      <footer className={styles.footer}>
-        <div className={styles.footerContainer}>
-          <div className={styles.footerTop}>
-            <div className={styles.footerBrand}>
-              <div className={styles.footerLogo}>
-                <span className={styles.logoIcon}>🍃</span>
-                <span className={styles.logoText}>ECOSCAN</span>
+                  <div className={styles.viewfinderInner}>
+                    <div className={styles.viewfinderIconWrap}>
+                      <SampleIcon size={36} strokeWidth={1.75} />
+                    </div>
+                    <div className={styles.viewfinderMeta}>
+                      <span className={styles.viewfinderClass}>
+                        {activeSample.labelId}{' '}
+                        <span className={styles.codeInline}>
+                          ({activeSample.predictedClass})
+                        </span>
+                      </span>
+                      <span className={styles.viewfinderSpecs}>
+                        {activeSample.resolution} • NCHW Float32 •{' '}
+                        {activeSample.latency}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={styles.softmaxPanel}>
+                  <div className={styles.softmaxHeader}>
+                    <span>Distribusi Probabilitas Softmax</span>
+                    <span className={styles.softmaxTopScore}>
+                      Top-1: {(activeSample.probabilities[0].value * 100).toFixed(1)}%
+                    </span>
+                  </div>
+
+                  <div className={styles.softmaxList}>
+                    {activeSample.probabilities.map((prob, index) => (
+                      <div key={prob.code} className={styles.softmaxRow}>
+                        <span className={styles.softmaxCode}>{prob.code}</span>
+                        <div className={styles.softmaxTrack}>
+                          <div
+                            className={`${styles.softmaxFill} ${
+                              index === 0 ? styles.softmaxFillTop : ''
+                            }`}
+                            style={{ width: `${(prob.value * 100).toFixed(1)}%` }}
+                          />
+                        </div>
+                        <span className={styles.softmaxPercent}>
+                          {(prob.value * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <p className={styles.footerTagline}>
-                Teknologi AI untuk masa depan yang lebih bersih dan hijau
+            </div>
+          </div>
+        </section>
+
+        {/* Architecture & Inference Flow */}
+        <section className={styles.section} id="arsitektur">
+          <div className={styles.container}>
+            <div className={styles.sectionHeader}>
+              <span className={styles.sectionKicker}>Arsitektur & Alur Inferensi</span>
+              <h2 className={styles.sectionTitle}>
+                Pipeline Pemrosesan Citra Serverless
+              </h2>
+              <p className={styles.sectionSubtitle}>
+                Seluruh tahap mulai dari validasi berkas hingga klasifikasi
+                dieksekusi secara terpadu di dalam Next.js API Route.
               </p>
-              <div className={styles.socialLinks}>
-                <a href="#" className={styles.socialLink}>📘</a>
-                <a href="#" className={styles.socialLink}>📷</a>
-                <a href="#" className={styles.socialLink}>🐦</a>
-                <a href="#" className={styles.socialLink}>💼</a>
-              </div>
             </div>
 
-            <div className={styles.footerLinks}>
-              <div className={styles.footerColumn}>
-                <h4>Produk</h4>
-                <ul>
-                  <li><Link to="/classify">Klasifikasi</Link></li>
-                  <li><a href="#cara">Cara Kerja</a></li>
-                  <li><a href="#tentang">Tentang</a></li>
-                </ul>
-              </div>
-
-              <div className={styles.footerColumn}>
-                <h4>Dukungan</h4>
-                <ul>
-                  <li><a href="#kontak">Kontak</a></li>
-                  <li><a href="#">FAQ</a></li>
-                  <li><a href="#">Bantuan</a></li>
-                </ul>
-              </div>
-
-              <div className={styles.footerColumn}>
-                <h4>Kontak</h4>
-                <ul>
-                  <li>
-                    <span className={styles.contactIcon}>📧</span>
-                    <a href="mailto:info@ecoscan.id">info@ecoscan.id</a>
-                  </li>
-                  <li>
-                    <span className={styles.contactIcon}>📱</span>
-                    <span>+62 812-3456-7890</span>
-                  </li>
-                  <li>
-                    <span className={styles.contactIcon}>📍</span>
-                    <span>Surabaya, Indonesia</span>
-                  </li>
-                </ul>
-              </div>
+            <div className={styles.pipelineGrid}>
+              {PIPELINE_STAGES.map((stage, idx) => {
+                const Icon = stage.icon;
+                return (
+                  <div key={stage.step} className={styles.pipelineCard}>
+                    <div className={styles.pipelineTop}>
+                      <span className={styles.pipelineStep}>{stage.step}</span>
+                      <span className={styles.pipelineIcon}>
+                        <Icon size={18} strokeWidth={1.75} />
+                      </span>
+                    </div>
+                    <h3 className={styles.pipelineTitle}>{stage.title}</h3>
+                    <div className={styles.pipelineSpec}>{stage.spec}</div>
+                    <p className={styles.pipelineDesc}>{stage.desc}</p>
+                    {idx < PIPELINE_STAGES.length - 1 && (
+                      <span className={styles.pipelineArrow} aria-hidden="true">
+                        <ChevronRight size={16} strokeWidth={1.75} />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
+        </section>
 
-          <div className={styles.footerBottom}>
-            <p>&copy; 2024 EcoScan. All rights reserved.</p>
-            <div className={styles.footerBottomLinks}>
-              <a href="#">Privacy Policy</a>
-              <span>•</span>
-              <a href="#">Terms of Service</a>
-              <span>•</span>
-              <a href="#">Cookie Policy</a>
+        {/* 6 Waste Categories Specification */}
+        <section className={styles.section} id="kategori">
+          <div className={styles.container}>
+            <div className={styles.sectionHeader}>
+              <span className={styles.sectionKicker}>Spesifikasi Kelas</span>
+              <h2 className={styles.sectionTitle}>
+                6 Kategori Material yang Didukung
+              </h2>
+              <p className={styles.sectionSubtitle}>
+                Setiap hasil prediksi dipetakan ke protokol penanganan material
+                untuk mengurangi kontaminasi pada alur daur ulang.
+              </p>
             </div>
+
+            <div className={styles.categoryGrid}>
+              {WASTE_CATEGORIES.map((cat) => {
+                const Icon = CATEGORY_ICONS[cat.code] || Recycle;
+                return (
+                  <article key={cat.code} className={styles.categoryCard}>
+                    <div className={styles.categoryTop}>
+                      <div className={styles.categoryTitleGroup}>
+                        <span className={styles.categoryIcon}>
+                          <Icon size={18} strokeWidth={1.75} />
+                        </span>
+                        <h3 className={styles.categoryName}>{cat.label}</h3>
+                      </div>
+                      <code className={styles.categoryCode}>{cat.code}</code>
+                    </div>
+
+                    <div className={styles.categoryField}>
+                      <span className={styles.fieldLabel}>Contoh Objek</span>
+                      <p className={styles.fieldText}>{cat.examples}</p>
+                    </div>
+
+                    <div className={styles.categoryField}>
+                      <span className={styles.fieldLabel}>Instruksi Penanganan</span>
+                      <p className={styles.fieldText}>{cat.handling}</p>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Minimalist Footer */}
+      <footer className={styles.footer}>
+        <div className={styles.container}>
+          <div className={styles.footerRowTop}>
+            <div className={styles.footerBrand}>
+              <span className={styles.footerWordmark}>EcoScan</span>
+              <p className={styles.footerDesc}>
+                Sistem klasifikasi material sampah berbasis citra untuk pemilahan
+                daur ulang.
+              </p>
+            </div>
+
+            <nav className={styles.footerNav} aria-label="Navigasi footer">
+              <a href="#home" className={styles.footerLink}>
+                Beranda
+              </a>
+              <a href="#arsitektur" className={styles.footerLink}>
+                Arsitektur
+              </a>
+              <a href="#kategori" className={styles.footerLink}>
+                Kategori
+              </a>
+              <Link href="/classify" className={styles.footerLink}>
+                Scanner
+              </Link>
+            </nav>
+          </div>
+
+          <div className={styles.footerRowBottom}>
+            <span className={styles.footerStack}>
+              Next.js App Router • ONNX Runtime
+            </span>
+            <span className={styles.footerMeta}>
+              ResNet18 • 6 Material Classes
+            </span>
           </div>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

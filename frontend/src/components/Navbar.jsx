@@ -1,213 +1,143 @@
-// src/components/Navbar.jsx
+'use client';
+
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Scan, Menu, X, ArrowUpRight } from 'lucide-react';
 import styles from '../styles/Navbar.module.css';
 
-export default function Navbar({ variant = 'default' }) {
-  const location = useLocation();
-  const isHomePage = location.pathname === '/';
-  const [scrolled, setScrolled] = useState(false);
-  const [activeSection, setActiveSection] = useState('home');
+export default function Navbar() {
+  const pathname = usePathname();
+  const isHomePage = pathname === '/';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [modelStatus, setModelStatus] = useState('checking'); // 'checking' | 'ready' | 'offline'
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
-
-      // Detect active section
-      if (isHomePage) {
-        const sections = ['home', 'cara', 'tentang', 'kontak'];
-        const currentSection = sections.find(section => {
-          const element = document.getElementById(section);
-          if (element) {
-            const rect = element.getBoundingClientRect();
-            return rect.top <= 100 && rect.bottom >= 100;
-          }
-          return false;
-        });
-        if (currentSection) {
-          setActiveSection(currentSection);
-        }
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [isHomePage]);
-
-  const scrollToSection = (id) => {
-    const element = document.getElementById(id);
-    if (element) {
-      const offset = 80;
-      const bodyRect = document.body.getBoundingClientRect().top;
-      const elementRect = element.getBoundingClientRect().top;
-      const elementPosition = elementRect - bodyRect;
-      const offsetPosition = elementPosition - offset;
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
+    let active = true;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Health check failed'))))
+      .then((data) => {
+        if (!active) return;
+        setModelStatus(data?.model_loaded ? 'ready' : 'offline');
+      })
+      .catch(() => {
+        if (!active) return;
+        setModelStatus('offline');
       });
-    }
-    setMobileMenuOpen(false);
-  };
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const handleNavClick = (e, target) => {
-    if (!isHomePage) return;
-    e.preventDefault();
-    scrollToSection(target);
-  };
+  const closeMenu = () => setMobileMenuOpen(false);
+
+  const navItems = [
+    { label: 'Beranda', href: isHomePage ? '#home' : '/' },
+    { label: 'Arsitektur', href: isHomePage ? '#arsitektur' : '/#arsitektur' },
+    { label: 'Kategori', href: isHomePage ? '#kategori' : '/#kategori' },
+    { label: 'Klasifikasi', href: '/classify', active: pathname === '/classify' },
+  ];
 
   return (
-    <nav className={`${styles.navbar} ${scrolled ? styles.scrolled : ''} ${variant === 'home' ? styles.homeNavbar : ''}`}>
+    <header className={styles.navbar}>
       <div className={styles.navbarContent}>
-        {/* Logo */}
-        <Link to="/" className={styles.logo} onClick={() => setMobileMenuOpen(false)}>
-          <span className={styles.logoIcon}>🍃</span>
-          <span className={styles.logoText}>ECOSCAN</span>
-        </Link>
-
-        {/* Desktop Navigation */}
-        <div className={styles.navLinks}>
-          {isHomePage ? (
-            <>
-              <a
-                href="#home"
-                className={activeSection === 'home' ? styles.active : ''}
-                onClick={(e) => handleNavClick(e, 'home')}
-              >
-                <span className={styles.navIcon}>🏠</span>
-                Beranda
-              </a>
-              <a
-                href="#cara"
-                className={activeSection === 'cara' ? styles.active : ''}
-                onClick={(e) => handleNavClick(e, 'cara')}
-              >
-                <span className={styles.navIcon}>🔍</span>
-                Cara Kerja
-              </a>
-              <a
-                href="#tentang"
-                className={activeSection === 'tentang' ? styles.active : ''}
-                onClick={(e) => handleNavClick(e, 'tentang')}
-              >
-                <span className={styles.navIcon}>💡</span>
-                Tentang
-              </a>
-              <a
-                href="#kontak"
-                className={activeSection === 'kontak' ? styles.active : ''}
-                onClick={(e) => handleNavClick(e, 'kontak')}
-              >
-                <span className={styles.navIcon}>📧</span>
-                Kontak
-              </a>
-            </>
-          ) : (
-            <>
-              <Link to="/">
-                <span className={styles.navIcon}>🏠</span>
-                Beranda
-              </Link>
-              <Link to="/">
-                <span className={styles.navIcon}>🔍</span>
-                Cara Kerja
-              </Link>
-              <Link to="/">
-                <span className={styles.navIcon}>💡</span>
-                Tentang
-              </Link>
-              <Link to="/">
-                <span className={styles.navIcon}>📧</span>
-                Kontak
-              </Link>
-            </>
-          )}
-          <Link to="/classify" className={styles.ctaButton}>
-            <span className={styles.ctaIcon}>🚀</span>
-            Coba Sekarang
+        <div className={styles.brandGroup}>
+          <Link href="/" className={styles.logo} onClick={closeMenu}>
+            <span className={styles.logoMark}>
+              <Scan size={18} strokeWidth={1.75} />
+            </span>
+            <span className={styles.logoText}>EcoScan</span>
           </Link>
+
+          <div
+            className={`${styles.statusBadge} ${
+              modelStatus === 'ready'
+                ? styles.statusReady
+                : modelStatus === 'offline'
+                  ? styles.statusOffline
+                  : styles.statusChecking
+            }`}
+            title="Status inferensi model ONNX"
+          >
+            <span className={styles.statusDot} />
+            <span className={styles.statusText}>
+              {modelStatus === 'ready'
+                ? 'ONNX Ready'
+                : modelStatus === 'offline'
+                  ? 'Model Offline'
+                  : 'Checking...'}
+            </span>
+          </div>
         </div>
 
-        {/* Mobile Menu Button */}
-        <button 
-          className={`${styles.mobileMenuButton} ${mobileMenuOpen ? styles.open : ''}`}
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+        <nav className={styles.navLinks} aria-label="Navigasi utama">
+          {navItems.map((item) =>
+            item.href.startsWith('#') ? (
+              <a key={item.label} href={item.href} className={styles.navLink}>
+                {item.label}
+              </a>
+            ) : (
+              <Link
+                key={item.label}
+                href={item.href}
+                className={`${styles.navLink} ${item.active ? styles.navLinkActive : ''}`}
+              >
+                {item.label}
+              </Link>
+            )
+          )}
+          <Link href="/classify" className={styles.ctaButton}>
+            <span>Mulai Pindai</span>
+            <ArrowUpRight size={15} strokeWidth={1.75} />
+          </Link>
+        </nav>
+
+        <button
+          type="button"
+          className={styles.mobileMenuButton}
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
           aria-label="Toggle menu"
+          aria-expanded={mobileMenuOpen}
         >
-          <span></span>
-          <span></span>
-          <span></span>
+          {mobileMenuOpen ? (
+            <X size={20} strokeWidth={1.75} />
+          ) : (
+            <Menu size={20} strokeWidth={1.75} />
+          )}
         </button>
       </div>
 
-      {/* Mobile Menu */}
-      <div className={`${styles.mobileMenu} ${mobileMenuOpen ? styles.open : ''}`}>
-        {isHomePage ? (
-          <>
-            <a
-              href="#home"
-              className={activeSection === 'home' ? styles.active : ''}
-              onClick={(e) => handleNavClick(e, 'home')}
-            >
-              <span className={styles.navIcon}>🏠</span>
-              Beranda
-            </a>
-            <a
-              href="#cara"
-              className={activeSection === 'cara' ? styles.active : ''}
-              onClick={(e) => handleNavClick(e, 'cara')}
-            >
-              <span className={styles.navIcon}>🔍</span>
-              Cara Kerja
-            </a>
-            <a
-              href="#tentang"
-              className={activeSection === 'tentang' ? styles.active : ''}
-              onClick={(e) => handleNavClick(e, 'tentang')}
-            >
-              <span className={styles.navIcon}>💡</span>
-              Tentang
-            </a>
-            <a
-              href="#kontak"
-              className={activeSection === 'kontak' ? styles.active : ''}
-              onClick={(e) => handleNavClick(e, 'kontak')}
-            >
-              <span className={styles.navIcon}>📧</span>
-              Kontak
-            </a>
-          </>
-        ) : (
-          <>
-            <Link to="/" onClick={() => setMobileMenuOpen(false)}>
-              <span className={styles.navIcon}>🏠</span>
-              Beranda
-            </Link>
-            <Link to="/" onClick={() => setMobileMenuOpen(false)}>
-              <span className={styles.navIcon}>🔍</span>
-              Cara Kerja
-            </Link>
-            <Link to="/" onClick={() => setMobileMenuOpen(false)}>
-              <span className={styles.navIcon}>💡</span>
-              Tentang
-            </Link>
-            <Link to="/" onClick={() => setMobileMenuOpen(false)}>
-              <span className={styles.navIcon}>📧</span>
-              Kontak
-            </Link>
-          </>
-        )}
-        <Link 
-          to="/classify" 
-          className={styles.mobileCtaButton}
-          onClick={() => setMobileMenuOpen(false)}
-        >
-          <span className={styles.ctaIcon}>🚀</span>
-          Coba Sekarang
-        </Link>
-      </div>
-    </nav>
+      {mobileMenuOpen && (
+        <div className={styles.mobileMenu}>
+          {navItems.map((item) =>
+            item.href.startsWith('#') ? (
+              <a
+                key={item.label}
+                href={item.href}
+                className={styles.mobileNavLink}
+                onClick={closeMenu}
+              >
+                {item.label}
+              </a>
+            ) : (
+              <Link
+                key={item.label}
+                href={item.href}
+                className={`${styles.mobileNavLink} ${
+                  item.active ? styles.mobileNavLinkActive : ''
+                }`}
+                onClick={closeMenu}
+              >
+                {item.label}
+              </Link>
+            )
+          )}
+          <Link href="/classify" className={styles.mobileCtaButton} onClick={closeMenu}>
+            <span>Mulai Pindai</span>
+            <ArrowUpRight size={16} strokeWidth={1.75} />
+          </Link>
+        </div>
+      )}
+    </header>
   );
 }

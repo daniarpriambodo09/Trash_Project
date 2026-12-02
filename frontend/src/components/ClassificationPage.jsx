@@ -1,471 +1,538 @@
-// src/components/ClassificationPage.jsx
+'use client';
+
 import React, { useState, useRef } from 'react';
+import {
+  Upload,
+  RefreshCw,
+  Trash2,
+  AlertCircle,
+  CheckCircle2,
+  Camera,
+  Loader2,
+  Recycle,
+  FileText,
+  Package,
+  Wine,
+  Wrench,
+  Layers,
+} from 'lucide-react';
 import Navbar from './Navbar';
+import { WASTE_CATEGORIES, WASTE_BY_CODE } from '../lib/wasteData';
 import styles from '../styles/ClassificationPage.module.css';
 
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
+const MAX_BATCH_FILES = 10;
+
+const CATEGORY_ICONS = {
+  plastic: Recycle,
+  paper: FileText,
+  cardboard: Package,
+  glass: Wine,
+  metal: Wrench,
+  trash: Trash2,
+};
+
 export default function ClassificationPage() {
-  const [previewUrl, setPreviewUrl] = useState(null);
+  const [previewItems, setPreviewItems] = useState([]); // [{ name, size, url }]
   const [isDragging, setIsDragging] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [result, setResult] = useState(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [singleResult, setSingleResult] = useState(null);
+  const [batchResults, setBatchResults] = useState(null);
   const [error, setError] = useState(null);
   const fileInputRef = useRef(null);
 
-  // API Configuration
-  const API_BASE_URL = 'http://localhost:8000';
-
-  // === Helper functions ===
-  const getIconForClass = (cls) => {
-    const map = {
-      glass: "🍶",
-      paper: "📄",
-      cardboard: "📦",
-      plastic: "💧",
-      metal: "🔧",
-      trash: "🗑️"
-    };
-    return map[cls] || "❓";
+  const formatBytes = (bytes) => {
+    if (!bytes) return '0 B';
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   };
 
-  const getDescription = (cls) => {
-    const map = {
-      glass: "Sampah kaca dapat didaur ulang berkali-kali tanpa kehilangan kualitas.",
-      paper: "Kertas bekas dapat diolah kembali menjadi kertas baru yang ramah lingkungan.",
-      cardboard: "Kardus bekas mudah didaur ulang dan bisa jadi bahan kemasan baru.",
-      plastic: "Plastik membutuhkan waktu ratusan tahun untuk terurai — daur ulang adalah solusi.",
-      metal: "Logam bekas memiliki nilai ekonomis tinggi dan bisa didaur ulang tanpa batas.",
-      trash: "Sampah campuran tidak bisa didaur ulang — buang ke tempat sampah umum."
-    };
-    return map[cls] || "Deskripsi tidak tersedia.";
+  const getConfidenceTone = (pct) => {
+    if (pct >= 80) return { label: 'TINGGI', tone: 'high' };
+    if (pct >= 60) return { label: 'SEDANG', tone: 'medium' };
+    return { label: 'RENDAH', tone: 'low' };
   };
 
-  const getBadges = (cls) => {
-    const map = {
-      glass: ["♻️ Dapat Didaur Ulang", "🔄 Ramah Lingkungan"],
-      paper: ["♻️ Dapat Didaur Ulang", "🌲 Hemat Sumber Daya"],
-      cardboard: ["📦 Ringan", "♻️ Mudah Didaur Ulang"],
-      plastic: ["⚠️ Sulit Terurai", "♻️ Perlu Pemilahan"],
-      metal: ["💰 Nilai Ekonomis", "♻️ Dapat Didaur Ulang"],
-      trash: ["⚠️ Tidak Daur Ulang", "🚮 Buang ke Tempat Sampah Umum"]
-    };
-    return map[cls] || ["ℹ️ Informasi"];
-  };
+  const handleFiles = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
 
-  const getRecyclingTips = (cls) => {
-    const map = {
-      glass: [
-        "Bersihkan botol kaca sebelum didaur ulang",
-        "Pisahkan tutup logam dari botol kaca",
-        "Hindari mencampur kaca dengan sampah lain"
-      ],
-      paper: [
-        "Pastikan kertas dalam kondisi kering",
-        "Pisahkan kertas berlapis plastik",
-        "Lipat atau sobek kertas untuk menghemat ruang"
-      ],
-      cardboard: [
-        "Ratakan kardus bekas untuk efisiensi penyimpanan",
-        "Lepaskan selotip dan label plastik",
-        "Hindari kardus yang terkena minyak atau makanan"
-      ],
-      plastic: [
-        "Cek kode daur ulang di bagian bawah plastik",
-        "Bilas botol plastik sebelum didaur ulang",
-        "Lepaskan tutup dan label jika memungkinkan"
-      ],
-      metal: [
-        "Kaleng aluminium bernilai ekonomis tinggi",
-        "Bersihkan dari sisa makanan atau minuman",
-        "Tekan kaleng agar tidak memakan banyak ruang"
-      ],
-      trash: [
-        "Buang ke tempat sampah umum",
-        "Hindari mencampur dengan sampah daur ulang",
-        "Pertimbangkan untuk mengurangi sampah jenis ini"
-      ]
-    };
-    return map[cls] || [];
-  };
-
-  const getConfidenceLevel = (confidence) => {
-    const value = parseFloat(confidence);
-    if (value >= 80) return { text: "TINGGI", color: "#22c55e", emoji: "🟢" };
-    if (value >= 60) return { text: "SEDANG", color: "#f59e0b", emoji: "🟡" };
-    return { text: "RENDAH", color: "#ef4444", emoji: "🔴" };
-  };
-
-  // === Handle file upload & auto classify ===
-  const handleFile = async (file) => {
-    console.log("🔍 File received:", file.name, file.type, file.size);
-    
-    // Validation
-    if (!file.type.startsWith('image/')) {
-      setError('❌ Mohon upload file gambar (JPG, PNG, JPEG)');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('❌ Ukuran file terlalu besar. Maksimal 5MB.');
+    if (files.length > MAX_BATCH_FILES) {
+      setError(`Maksimal ${MAX_BATCH_FILES} gambar per permintaan.`);
       return;
     }
 
-    // Reset states
+    for (const file of files) {
+      if (!file.type || !file.type.startsWith('image/')) {
+        setError(`Format tidak didukung (${file.name}). Gunakan JPG, PNG, atau JPEG.`);
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        setError(`Ukuran ${file.name} melebihi batas maksimal 4MB.`);
+        return;
+      }
+    }
+
     setError(null);
-    setResult(null);
+    setSingleResult(null);
+    setBatchResults(null);
 
-    // Create preview
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const url = e.target.result;
-      setPreviewUrl(url);
-      console.log("✅ Preview set");
+    const previews = files.map((file) => ({
+      name: file.name,
+      size: file.size,
+      url: URL.createObjectURL(file),
+    }));
+    setPreviewItems(previews);
 
-      // Auto-classify
-      await classifyImage(file);
-    };
-    reader.readAsDataURL(file);
+    if (files.length === 1) {
+      await runSingleClassification(files[0]);
+    } else {
+      await runBatchClassification(files);
+    }
   };
 
-  // === Classification logic ===
-  const classifyImage = async (file) => {
-    console.log("🚀 Starting classification...");
-    setIsUploading(true);
-    setError(null);
-
+  const runSingleClassification = async (file) => {
+    setIsProcessing(true);
     try {
-      // Prepare FormData
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append('file', file);
 
-      // Send to backend
-      console.log(`📡 Sending to ${API_BASE_URL}/classify...`);
-      
-      const response = await fetch(`${API_BASE_URL}/classify`, {
-        method: "POST",
+      const response = await fetch('/api/classify', {
+        method: 'POST',
         body: formData,
-      }).catch(err => {
-        throw new Error(`Tidak dapat terhubung ke server. Pastikan backend berjalan di ${API_BASE_URL}`);
       });
 
-      if (!response) {
-        throw new Error("Tidak ada response dari server");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        throw new Error(data.detail || data.message || `HTTP Error ${response.status}`);
       }
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || `HTTP Error ${response.status}`);
-      }
-
-      const data = await response.json();
-      console.log("✅ Response received:", data);
-
-      if (!data.success) {
-        throw new Error(data.message || "Classification failed");
-      }
-
-      // Format result
-      setResult({
-        category: data.class.charAt(0).toUpperCase() + data.class.slice(1),
-        confidence: `${(data.confidence * 100).toFixed(1)}%`,
-        confidenceValue: data.confidence * 100,
-        icon: getIconForClass(data.class),
-        description: getDescription(data.class),
-        badges: getBadges(data.class),
-        tips: getRecyclingTips(data.class),
-        probabilities: data.probabilities
+      setSingleResult({
+        code: data.class,
+        confidencePct: data.confidence * 100,
+        probabilities: data.probabilities,
       });
-
     } catch (err) {
-      console.error("💥 Classification error:", err);
-      setError(err.message || `Gagal mengklasifikasi gambar`);
+      setError(err.message || 'Gagal mengklasifikasi gambar.');
     } finally {
-      setIsUploading(false);
+      setIsProcessing(false);
     }
   };
 
-  // === Event handlers ===
+  const runBatchClassification = async (files) => {
+    setIsProcessing(true);
+    try {
+      const formData = new FormData();
+      files.forEach((file) => formData.append('files', file));
+
+      const response = await fetch('/api/classify-batch', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(data.results)) {
+        throw new Error(data.detail || `HTTP Error ${response.status}`);
+      }
+
+      setBatchResults(data.results);
+    } catch (err) {
+      setError(err.message || 'Gagal memproses batch gambar.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const resetWorkspace = () => {
+    previewItems.forEach((item) => URL.revokeObjectURL(item.url));
+    setPreviewItems([]);
+    setSingleResult(null);
+    setBatchResults(null);
+    setError(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const triggerPicker = () => {
+    fileInputRef.current?.click();
+  };
+
   const onFileChange = (e) => {
-    if (e.target.files?.[0]) handleFile(e.target.files[0]);
+    if (e.target.files?.length) {
+      handleFiles(e.target.files);
+    }
   };
 
   const onDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file) handleFile(file);
+    if (e.dataTransfer.files?.length) {
+      handleFiles(e.dataTransfer.files);
+    }
   };
 
-  const onDragOver = (e) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
+  const activeCategory = singleResult ? WASTE_BY_CODE[singleResult.code] : null;
+  const ActiveIcon = singleResult
+    ? CATEGORY_ICONS[singleResult.code] || Recycle
+    : null;
 
-  const onDragLeave = () => setIsDragging(false);
-
-  const triggerFileInput = () => fileInputRef.current?.click();
-
-  const reset = () => {
-    setPreviewUrl(null);
-    setResult(null);
-    setError(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // === Render ===
   return (
-    <>
+    <div className={styles.pageShell}>
       <Navbar />
-      <main className={styles.mainContent}>
-        {/* Hero Section */}
-        <div className={styles.heroSection}>
-          <div className={styles.heroIcon}>🌍</div>
-          <h1 className={styles.pageTitle}>Klasifikasi Sampah dengan AI</h1>
-          <p className={styles.pageSubtitle}>
-            Teknologi kecerdasan buatan untuk mengidentifikasi jenis sampah secara otomatis dan akurat
-          </p>
-          <div className={styles.statsContainer}>
-            <div className={styles.statItem}>
-              <div className={styles.statNumber}>6</div>
-              <div className={styles.statLabel}>Kategori Sampah</div>
-            </div>
-            <div className={styles.statItem}>
-              <div className={styles.statNumber}>95%</div>
-              <div className={styles.statLabel}>Akurasi Model</div>
-            </div>
-            <div className={styles.statItem}>
-              <div className={styles.statNumber}>{"<2s"}</div>
-              <div className={styles.statLabel}>Waktu Proses</div>
-            </div>
+
+      <main className={styles.workspaceContainer}>
+        <div className={styles.workspaceHeader}>
+          <div>
+            <span className={styles.workspaceKicker}>
+              Scanner Material • ONNX Runtime
+            </span>
+            <h1 className={styles.workspaceTitle}>Klasifikasi Sampah</h1>
+          </div>
+          <div className={styles.workspaceMeta}>
+            <span>Single: /api/classify</span>
+            <span>•</span>
+            <span>Batch (≤10): /api/classify-batch</span>
           </div>
         </div>
 
-        <div className={styles.classificationSection}>
-          {/* Upload Area - Hidden when image uploaded */}
-          {!previewUrl && (
-            <div className={styles.uploadContainer}>
+        <div className={styles.splitGrid}>
+          {/* LEFT PANEL: Input & Viewfinder */}
+          <section className={styles.panel} aria-label="Input dan Viewfinder">
+            <div className={styles.panelHeader}>
+              <span className={styles.panelTitle}>Input & Viewfinder</span>
+              <span className={styles.panelLimit}>
+                Maksimal 4MB (JPG, PNG, JPEG)
+              </span>
+            </div>
+
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/jpeg,image/png,image/jpg,image/webp"
+              multiple
+              onChange={onFileChange}
+              hidden
+            />
+
+            {previewItems.length === 0 ? (
               <div
-                className={`${styles.uploadArea} ${isDragging ? styles.dragOver : ''}`}
-                onClick={triggerFileInput}
-                onDragOver={onDragOver}
-                onDragLeave={onDragLeave}
+                className={`${styles.dropzone} ${
+                  isDragging ? styles.dropzoneActive : ''
+                }`}
+                onClick={triggerPicker}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
                 onDrop={onDrop}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    triggerPicker();
+                  }
+                }}
               >
-                <div className={styles.uploadIcon}>☁️</div>
-                <div className={styles.uploadText}>
-                  <h3>Seret & Letakkan Gambar Disini</h3>
-                  <p>Atau klik untuk memilih file dari perangkat Anda</p>
-                  <span className={styles.fileFormat}>Format: JPG, PNG, JPEG • Maksimal 5MB</span>
+                <span className={`${styles.corner} ${styles.cornerTL}`} />
+                <span className={`${styles.corner} ${styles.cornerTR}`} />
+                <span className={`${styles.corner} ${styles.cornerBL}`} />
+                <span className={`${styles.corner} ${styles.cornerBR}`} />
+
+                <div className={styles.dropzoneIcon}>
+                  <Upload size={24} strokeWidth={1.75} />
                 </div>
-                <button className={styles.fileButton}>
-                  <span className={styles.buttonIcon}>📂</span>
-                  PILIH FILE
+                <h2 className={styles.dropzoneTitle}>
+                  Seret gambar ke sini atau pilih berkas
+                </h2>
+                <p className={styles.dropzoneSubtitle}>
+                  Mendukung unggahan 1 gambar untuk analisis penuh atau hingga 10
+                  gambar sekaligus untuk pemindaian batch.
+                </p>
+                <button
+                  type="button"
+                  className={styles.selectButton}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerPicker();
+                  }}
+                >
+                  Pilih Gambar
                 </button>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/*"
-                  onChange={onFileChange}
-                  hidden
-                />
               </div>
+            ) : (
+              <div className={styles.previewWrapper}>
+                <div className={styles.viewfinderFrame}>
+                  <span className={`${styles.corner} ${styles.cornerTL}`} />
+                  <span className={`${styles.corner} ${styles.cornerTR}`} />
+                  <span className={`${styles.corner} ${styles.cornerBL}`} />
+                  <span className={`${styles.corner} ${styles.cornerBR}`} />
 
-              {/* Sample Images */}
-              <div className={styles.sampleImages}>
-                <div className={styles.sampleTitle}>
-                  <span className={styles.sampleTitleIcon}>🔍</span>
-                  Kategori yang Dapat Dideteksi
+                  {previewItems.length === 1 ? (
+                    <img
+                      src={previewItems[0].url}
+                      alt={previewItems[0].name}
+                      className={styles.previewImage}
+                    />
+                  ) : (
+                    <div className={styles.batchPreviewGrid}>
+                      {previewItems.map((item, idx) => (
+                        <div key={idx} className={styles.batchThumb}>
+                          <img src={item.url} alt={item.name} />
+                          <span className={styles.batchThumbName}>{item.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {isProcessing && (
+                    <div className={styles.processingOverlay}>
+                      <Loader2
+                        size={28}
+                        strokeWidth={1.75}
+                        className={styles.spinner}
+                      />
+                      <span>Menjalankan inferensi ONNX...</span>
+                    </div>
+                  )}
                 </div>
-                <div className={styles.sampleGrid}>
-                  {[
-                    { icon: '💧', label: 'Plastik', color: '#3b82f6' },
-                    { icon: '📄', label: 'Kertas', color: '#f59e0b' },
-                    { icon: '📦', label: 'Kardus', color: '#8b5cf6' },
-                    { icon: '🍶', label: 'Kaca', color: '#06b6d4' },
-                    { icon: '🔧', label: 'Logam', color: '#6b7280' },
-                    { icon: '🗑️', label: 'Trash', color: '#ef4444' }
-                  ].map((item, i) => (
-                    <div key={i} className={styles.sampleItem}>
-                      <div 
-                        className={styles.sampleIconCircle}
-                        style={{ backgroundColor: `${item.color}15` }}
-                      >
-                        <span style={{ fontSize: '2em' }}>{item.icon}</span>
+
+                <div className={styles.fileBar}>
+                  <div className={styles.fileInfo}>
+                    <span className={styles.fileName}>
+                      {previewItems.length === 1
+                        ? previewItems[0].name
+                        : `${previewItems.length} berkas dipilih`}
+                    </span>
+                    <span className={styles.fileSize}>
+                      {previewItems.length === 1
+                        ? formatBytes(previewItems[0].size)
+                        : 'Mode Batch'}
+                    </span>
+                  </div>
+
+                  <div className={styles.fileActions}>
+                    <button
+                      type="button"
+                      className={styles.secondaryActionBtn}
+                      onClick={triggerPicker}
+                      disabled={isProcessing}
+                    >
+                      <RefreshCw size={14} strokeWidth={1.75} />
+                      <span>Ganti Gambar</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.dangerActionBtn}
+                      onClick={resetWorkspace}
+                      disabled={isProcessing}
+                    >
+                      <Trash2 size={14} strokeWidth={1.75} />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <div className={styles.errorBox} role="alert">
+                <AlertCircle size={18} strokeWidth={1.75} />
+                <div>
+                  <div className={styles.errorTitle}>Gagal Memproses</div>
+                  <p className={styles.errorText}>{error}</p>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* RIGHT PANEL: Analysis & Telemetry */}
+          <section
+            className={styles.panel}
+            aria-label="Hasil Analisis dan Telemetry"
+          >
+            <div className={styles.panelHeader}>
+              <span className={styles.panelTitle}>Hasil Analisis & Telemetry</span>
+              <span className={styles.panelLimit}>
+                {singleResult
+                  ? 'Single Inference'
+                  : batchResults
+                    ? `Batch (${batchResults.length} item)`
+                    : 'Standby'}
+              </span>
+            </div>
+
+            {!singleResult && !batchResults && !isProcessing && (
+              <div className={styles.standbyState}>
+                <div className={styles.infoBlock}>
+                  <div className={styles.blockHeader}>
+                    <Layers size={16} strokeWidth={1.75} />
+                    <h3>6 Kategori yang Didukung</h3>
+                  </div>
+                  <div className={styles.supportedGrid}>
+                    {WASTE_CATEGORIES.map((cat) => (
+                      <div key={cat.code} className={styles.supportedItem}>
+                        <span className={styles.supportedLabel}>{cat.label}</span>
+                        <code className={styles.supportedCode}>{cat.code}</code>
                       </div>
-                      <p className={styles.sampleLabel}>{item.label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Error Message */}
-          {error && (
-            <div className={`${styles.errorMessage} ${styles.shake}`}>
-              <span className={styles.errorIcon}>⚠️</span>
-              <div className={styles.errorContent}>
-                <div className={styles.errorTitle}>Terjadi Kesalahan</div>
-                <p>{error}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Modified Upload Area - Shows image when uploaded */}
-          {previewUrl && (
-            <div className={`${styles.uploadedImageSection} ${styles.fadeSlideUp}`}>
-              <div className={styles.uploadedImageContainer}>
-                <img src={previewUrl} alt="Uploaded" className={styles.uploadedImage} />
-                {isUploading && (
-                  <div className={styles.uploadingOverlay}>
-                    <div className={styles.spinnerContainer}>
-                      <div className={styles.spinner}></div>
-                      <div className={styles.spinnerRing}></div>
-                    </div>
-                    <p className={styles.loadingText}>Menganalisis gambar dengan AI...</p>
-                    <div className={styles.loadingSubtext}>Mohon tunggu sebentar</div>
-                  </div>
-                )}
-              </div>
-              {!isUploading && (
-                <button className={styles.retryBtn} onClick={reset}>
-                  <span className={styles.buttonIcon}>🔄</span>
-                  Upload Gambar Baru
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* Result Section - Enhanced Professional */}
-          {result && (
-            <div className={`${styles.resultSectionEnhanced} ${styles.fadeSlideUp}`}>
-              {/* Main Result Card */}
-              <div className={styles.resultMainCard}>
-                <div className={styles.resultHeader}>
-                  <div className={styles.resultIconContainer}>
-                    <div className={styles.resultIconLarge}>{result.icon}</div>
-                    <div className={styles.iconGlow}></div>
-                  </div>
-                  <div className={styles.resultHeaderInfo}>
-                    <div className={styles.resultLabel}>Hasil Klasifikasi</div>
-                    <h2 className={styles.resultTitle}>{result.category}</h2>
-                    <div className={styles.confidenceBadgeWrapper}>
-                      <div 
-                        className={styles.confidenceBadge}
-                        style={{ 
-                          borderColor: getConfidenceLevel(result.confidenceValue).color,
-                          backgroundColor: `${getConfidenceLevel(result.confidenceValue).color}15`
-                        }}
-                      >
-                        <span className={styles.confidenceEmoji}>
-                          {getConfidenceLevel(result.confidenceValue).emoji}
-                        </span>
-                        <span className={styles.confidenceLabel}>Tingkat Keyakinan:</span>
-                        <span 
-                          className={styles.confidenceValue}
-                          style={{ color: getConfidenceLevel(result.confidenceValue).color }}
-                        >
-                          {result.confidence}
-                        </span>
-                        <span className={styles.confidenceLevel}>
-                          ({getConfidenceLevel(result.confidenceValue).text})
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.resultDescription}>
-                  <div className={styles.descriptionIcon}>📋</div>
-                  <div>
-                    <h3>Deskripsi</h3>
-                    <p>{result.description}</p>
-                  </div>
-                </div>
-
-                <div className={styles.resultBadgesContainer}>
-                  <div className={styles.badgesLabel}>
-                    <span>✨</span> Karakteristik
-                  </div>
-                  <div className={styles.resultBadgesRow}>
-                    {result.badges.map((badge, i) => (
-                      <span key={i} className={styles.badgeTag}>{badge}</span>
                     ))}
                   </div>
                 </div>
-              </div>
 
-              {/* Tips Card */}
-              {result.tips && result.tips.length > 0 && (
-                <div className={`${styles.tipsCard} ${styles.fadeSlideUp}`}>
-                  <div className={styles.tipsHeader}>
-                    <span className={styles.tipsIcon}>💡</span>
-                    <h3>Tips Pengelolaan</h3>
+                <div className={styles.infoBlock}>
+                  <div className={styles.blockHeader}>
+                    <Camera size={16} strokeWidth={1.75} />
+                    <h3>Panduan Pengambilan Foto</h3>
                   </div>
-                  <ul className={styles.tipsList}>
-                    {result.tips.map((tip, i) => (
-                      <li key={i} className={styles.tipItem}>
-                        <span className={styles.tipBullet}>•</span>
-                        <span>{tip}</span>
-                      </li>
+                  <ul className={styles.captureTips}>
+                    <li>Gunakan pencahayaan yang merata agar tekstur material terlihat jelas.</li>
+                    <li>Fokuskan kamera pada satu objek dominan di tengah bingkai.</li>
+                    <li>Hindari latar belakang yang terlalu ramai atau bayangan keras.</li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {isProcessing && (
+              <div className={styles.loadingState}>
+                <Loader2 size={24} strokeWidth={1.75} className={styles.spinner} />
+                <p>Memproses tensor 224×224 RGB dan menghitung probabilitas...</p>
+              </div>
+            )}
+
+            {singleResult && activeCategory && ActiveIcon && (
+              <div className={styles.resultStack}>
+                {/* Primary Prediction */}
+                <div className={styles.predictionHeader}>
+                  <div className={styles.predictionIdentity}>
+                    <span className={styles.predictionIconWrap}>
+                      <ActiveIcon size={24} strokeWidth={1.75} />
+                    </span>
+                    <div>
+                      <span className={styles.predictionLabel}>
+                        Prediksi Material Utama
+                      </span>
+                      <div className={styles.predictionTitleRow}>
+                        <h2 className={styles.predictionTitle}>
+                          {activeCategory.label}
+                        </h2>
+                        <code className={styles.predictionCode}>
+                          {singleResult.code}
+                        </code>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`${styles.confidenceBadge} ${
+                      styles[
+                        `confidence_${
+                          getConfidenceTone(singleResult.confidencePct).tone
+                        }`
+                      ]
+                    }`}
+                  >
+                    <span className={styles.confidenceValue}>
+                      {singleResult.confidencePct.toFixed(1)}%
+                    </span>
+                    <span className={styles.confidenceText}>
+                      {getConfidenceTone(singleResult.confidencePct).label}
+                    </span>
+                  </div>
+                </div>
+
+                <p className={styles.predictionDesc}>
+                  {activeCategory.description}
+                </p>
+
+                {/* Probability Distribution */}
+                <div className={styles.telemetryBlock}>
+                  <h3 className={styles.telemetryTitle}>
+                    Distribusi Probabilitas (6 Kelas)
+                  </h3>
+                  <div className={styles.probList}>
+                    {Object.entries(singleResult.probabilities)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([cls, prob], index) => {
+                        const pct = (prob * 100).toFixed(1);
+                        const meta = WASTE_BY_CODE[cls];
+                        return (
+                          <div key={cls} className={styles.probRow}>
+                            <div className={styles.probLabelGroup}>
+                              <span className={styles.probName}>
+                                {meta?.label || cls}
+                              </span>
+                              <code className={styles.probCode}>{cls}</code>
+                            </div>
+                            <div className={styles.probTrack}>
+                              <div
+                                className={`${styles.probFill} ${
+                                  index === 0 ? styles.probFillPrimary : ''
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className={styles.probValue}>{pct}%</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+
+                {/* Structured Recycling Protocol */}
+                <div className={styles.protocolBlock}>
+                  <div className={styles.blockHeader}>
+                    <CheckCircle2 size={16} strokeWidth={1.75} />
+                    <h3>Panduan Pengelolaan & Daur Ulang</h3>
+                  </div>
+                  <ul className={styles.protocolList}>
+                    {activeCategory.protocol.map((step, idx) => (
+                      <li key={idx}>{step}</li>
                     ))}
                   </ul>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Probabilities Chart */}
-              {result.probabilities && (
-                <div className={`${styles.probabilitiesCard} ${styles.fadeSlideUp}`}>
-                  <div className={styles.probabilitiesHeader}>
-                    <span className={styles.chartIcon}>📊</span>
-                    <h3>Detail Probabilitas</h3>
-                  </div>
-                  <div className={styles.probabilitiesChart}>
-                    {Object.entries(result.probabilities)
-                      .sort((a, b) => b[1] - a[1])
-                      .map(([cls, prob], idx) => (
-                        <div key={idx} className={styles.probabilityRow}>
-                          <div className={styles.probabilityLabel}>
-                            <span className={styles.probabilityIcon}>{getIconForClass(cls)}</span>
-                            <span className={styles.probabilityName}>
-                              {cls.charAt(0).toUpperCase() + cls.slice(1)}
-                            </span>
-                          </div>
-                          <div className={styles.probabilityBarContainer}>
-                            <div 
-                              className={styles.probabilityBar}
-                              style={{ 
-                                width: `${(prob * 100).toFixed(1)}%`,
-                                backgroundColor: idx === 0 ? '#7cb342' : '#e2e8f0'
-                              }}
-                            >
-                              <span className={styles.probabilityBarValue}>
-                                {(prob * 100).toFixed(1)}%
-                              </span>
-                            </div>
-                          </div>
-                          <span className={styles.probabilityValue}>
-                            {(prob * 100).toFixed(1)}%
+            {batchResults && (
+              <div className={styles.batchResultsList}>
+                {batchResults.map((item, idx) => {
+                  const meta = item.class ? WASTE_BY_CODE[item.class] : null;
+                  return (
+                    <div key={idx} className={styles.batchResultCard}>
+                      <div className={styles.batchResultTop}>
+                        <span className={styles.batchFileName}>
+                          {item.filename}
+                        </span>
+                        {item.success ? (
+                          <span className={styles.batchConfidence}>
+                            {(item.confidence * 100).toFixed(1)}%
                           </span>
+                        ) : (
+                          <span className={styles.batchError}>Error</span>
+                        )}
+                      </div>
+                      {item.success ? (
+                        <div className={styles.batchResultBody}>
+                          <div className={styles.batchClassRow}>
+                            <strong>{meta?.label || item.class}</strong>
+                            <code className={styles.probCode}>{item.class}</code>
+                          </div>
+                          {meta && (
+                            <p className={styles.batchHandling}>{meta.handling}</p>
+                          )}
                         </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+                      ) : (
+                        <p className={styles.errorText}>{item.error}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
-
-        {/* Info Banner */}
-        {!previewUrl && (
-          <div className={styles.infoBanner}>
-            <div className={styles.infoIcon}>ℹ️</div>
-            <div className={styles.infoContent}>
-              <h4>Cara Menggunakan</h4>
-              <p>Upload gambar sampah → AI akan menganalisis → Dapatkan hasil klasifikasi dan tips pengelolaan</p>
-            </div>
-          </div>
-        )}
       </main>
-    </>
+    </div>
   );
 }

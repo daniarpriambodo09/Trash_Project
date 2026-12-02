@@ -3,7 +3,7 @@ import os
 import torch
 from torch.utils.data import Dataset
 from torchvision import transforms
-from PIL import Image
+from PIL import Image, ImageOps
 
 # Label mapping (1-indexed → folder name)
 GLASS = 1
@@ -96,7 +96,7 @@ class WasteDataset(Dataset):
 
     def __getitem__(self, idx):
         try:
-            img = Image.open(self.filepaths[idx]).convert("RGB")
+            img = ImageOps.exif_transpose(Image.open(self.filepaths[idx])).convert("RGB")
         except Exception as e:
             raise RuntimeError(f"Gagal memuat {self.filepaths[idx]}: {e}")
         label = self.labels[idx]
