@@ -25,17 +25,24 @@ export async function POST(request) {
       );
     }
 
+    const requestedModel = formData.get('model');
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const { predictedClass, confidence, probabilities } =
-      await classifyImageBuffer(buffer);
+    const { predictedClass, confidence, probabilities, modelInfo } =
+      await classifyImageBuffer(
+        buffer,
+        typeof requestedModel === 'string' ? requestedModel : 'resnet18'
+      );
 
     return NextResponse.json({
       success: true,
       class: predictedClass,
       confidence,
       probabilities,
+      model_requested: modelInfo.modelRequested,
+      model_active: modelInfo.modelActive,
+      fallback_used: modelInfo.fallbackUsed,
       message: `Image classified as ${predictedClass}`,
     });
   } catch (error) {

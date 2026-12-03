@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import * as ort from 'onnxruntime-node';
 import sharp from 'sharp';
@@ -11,26 +12,65 @@ export const LABEL_MAP = [
   'trash',
 ];
 
+const MODEL_FILE_MAP = {
+  resnet18: 'waste_classifier.onnx',
+  mobilenetv3: 'mobilenetv3_waste.onnx',
+  yolov8: 'yolov8_waste.onnx',
+};
+
 const IMAGE_SIZE = 224;
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
-let sessionPromise = null;
+const sessionCache = new Map();
+
+/**
+ * Resolve requested model id to an existing ONNX file, falling back safely to ResNet18.
+ */
+export function resolveModelSelection(requestedModel = 'resnet18') {
+  const modelsDir = path.join(process.cwd(), 'models');
+  const normalized = String(requestedModel || 'resnet18').toLowerCase();
+  const candidateFile = MODEL_FILE_MAP[normalized];
+
+  if (candidateFile) {
+    const candidatePath = path.join(modelsDir, candidateFile);
+    if (fs.existsSync(candidatePath)) {
+      return {
+        modelRequested: normalized,
+        modelActive: normalized,
+        modelFile: candidateFile,
+        modelPath: candidatePath,
+        fallbackUsed: false,
+      };
+    }
+  }
+
+  const defaultFile = 'waste_classifier.onnx';
+  return {
+    modelRequested: normalized,
+    modelActive: 'resnet18',
+    modelFile: defaultFile,
+    modelPath: path.join(modelsDir, defaultFile),
+    fallbackUsed: normalized !== 'resnet18',
+  };
+}
 
 /**
  * Load and cache the ONNX Runtime inference session.
  */
-export async function getSession() {
-  if (!sessionPromise) {
-    const modelPath = path.join(process.cwd(), 'models', 'waste_classifier.onnx');
-    sessionPromise = ort.InferenceSession.create(modelPath, {
+export async function getSession(requestedModel = 'resnet18') {
+  const resolved = resolveModelSelection(requestedModel);
+  if (!sessionCache.has(resolved.modelPath)) {
+    const promise = ort.InferenceSession.create(resolved.modelPath, {
       executionProviders: ['cpu'],
     }).catch((err) => {
-      sessionPromise = null;
+      sessionCache.delete(resolved.modelPath);
       throw err;
     });
+    sessionCache.set(resolved.modelPath, promise);
   }
-  return sessionPromise;
+  const session = await sessionCache.get(resolved.modelPath);
+  return { session, resolved };
 }
 
 /**
@@ -81,8 +121,8 @@ function softmax(logits) {
 /**
  * Run waste classification on a raw image Buffer.
  */
-export async function classifyImageBuffer(imageBuffer) {
-  const session = await getSession();
+export async function classifyImageBuffer(imageBuffer, requestedModel = 'resnet18') {
+  const { session, resolved } = await getSession(requestedModel);
   const inputTensor = await preprocessImage(imageBuffer);
 
   const inputName = session.inputNames[0] || 'input';
@@ -111,5 +151,6 @@ export async function classifyImageBuffer(imageBuffer) {
     predictedClass,
     confidence,
     probabilities,
+    modelInfo: resolved,
   };
 }

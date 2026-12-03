@@ -22,6 +22,9 @@ export async function POST(request) {
       );
     }
 
+    const requestedModel = formData.get('model');
+    const modelId = typeof requestedModel === 'string' ? requestedModel : 'resnet18';
+
     const results = await Promise.all(
       files.map(async (file) => {
         if (typeof file === 'string') {
@@ -30,7 +33,7 @@ export async function POST(request) {
         try {
           const buffer = Buffer.from(await file.arrayBuffer());
           const { predictedClass, confidence } =
-            await classifyImageBuffer(buffer);
+            await classifyImageBuffer(buffer, modelId);
           return {
             filename: file.name,
             class: predictedClass,

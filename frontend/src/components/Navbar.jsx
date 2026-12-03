@@ -15,7 +15,9 @@ export default function Navbar() {
   useEffect(() => {
     let active = true;
     fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Health check failed'))))
+      .then((res) =>
+        res.ok ? res.json() : Promise.reject(new Error('Health check failed'))
+      )
       .then((data) => {
         if (!active) return;
         setModelStatus(data?.model_loaded ? 'ready' : 'offline');
@@ -33,9 +35,15 @@ export default function Navbar() {
 
   const navItems = [
     { label: 'Beranda', href: isHomePage ? '#home' : '/' },
-    { label: 'Arsitektur', href: isHomePage ? '#arsitektur' : '/#arsitektur' },
-    { label: 'Kategori', href: isHomePage ? '#kategori' : '/#kategori' },
-    { label: 'Klasifikasi', href: '/classify', active: pathname === '/classify' },
+    {
+      label: 'Latar Belakang',
+      href: isHomePage ? '#latar-belakang' : '/#latar-belakang',
+    },
+    { label: 'Cara Kerja', href: isHomePage ? '#cara-kerja' : '/#cara-kerja' },
+    {
+      label: 'Eksplorasi Model',
+      href: isHomePage ? '#eksplorasi' : '/#eksplorasi',
+    },
   ];
 
   return (
@@ -44,7 +52,7 @@ export default function Navbar() {
         <div className={styles.brandGroup}>
           <Link href="/" className={styles.logo} onClick={closeMenu}>
             <span className={styles.logoMark}>
-              <Scan size={18} strokeWidth={1.75} />
+              <Scan size={17} strokeWidth={1.75} />
             </span>
             <span className={styles.logoText}>EcoScan</span>
           </Link>
@@ -62,9 +70,9 @@ export default function Navbar() {
             <span className={styles.statusDot} />
             <span className={styles.statusText}>
               {modelStatus === 'ready'
-                ? 'ONNX Live (Serverless)'
+                ? 'ONNX Engine Active'
                 : modelStatus === 'offline'
-                  ? 'Model Offline'
+                  ? 'Engine Offline'
                   : 'Checking ONNX...'}
             </span>
           </div>
@@ -77,17 +85,13 @@ export default function Navbar() {
                 {item.label}
               </a>
             ) : (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={`${styles.navLink} ${item.active ? styles.navLinkActive : ''}`}
-              >
+              <Link key={item.label} href={item.href} className={styles.navLink}>
                 {item.label}
               </Link>
             )
           )}
           <Link href="/classify" className={styles.ctaButton}>
-            <span>Mulai Pindai</span>
+            <span>Buka Studio Scanner</span>
             <ArrowUpRight size={15} strokeWidth={1.75} />
           </Link>
         </nav>
@@ -123,17 +127,19 @@ export default function Navbar() {
               <Link
                 key={item.label}
                 href={item.href}
-                className={`${styles.mobileNavLink} ${
-                  item.active ? styles.mobileNavLinkActive : ''
-                }`}
+                className={styles.mobileNavLink}
                 onClick={closeMenu}
               >
                 {item.label}
               </Link>
             )
           )}
-          <Link href="/classify" className={styles.mobileCtaButton} onClick={closeMenu}>
-            <span>Mulai Pindai</span>
+          <Link
+            href="/classify"
+            className={styles.mobileCtaButton}
+            onClick={closeMenu}
+          >
+            <span>Buka Studio Scanner</span>
             <ArrowUpRight size={16} strokeWidth={1.75} />
           </Link>
         </div>
